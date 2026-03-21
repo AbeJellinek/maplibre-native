@@ -2276,85 +2276,51 @@ of north, the map will automatically snap to exact north.
  You can use the feature-state expression to access the values in a feature's state object for the
  purposes of styling.
 
- @param feature The feature identifier. Feature objects returned from `visibleFeaturesAtPoint:`,
- `visibleFeaturesInRect:`, or event handlers can be used as feature identifiers.
  @param sourceID The identifier of the source containing the feature.
+ @param sourceLayerID The identifier of the source layer containing the feature. Pass `nil` if the
+ source does not support source layers (e.g. GeoJSON sources).
+ @param featureID The identifier of the feature whose state should be set.
  @param state A set of key-value pairs. The values should be valid JSON types.
 
  #### Related examples
  - <doc:FeatureStateExample> to learn how to use feature state for interactive styling.
  */
-- (void)setFeatureState:(id<MLNFeature>)feature
-               sourceID:(NSString *)sourceID
-                  state:(NSDictionary<NSString *, id> *)state;
-
-/**
- Sets the state of a feature using explicit source and feature identifiers.
-
- @param sourceID The identifier of the source containing the feature.
- @param sourceLayerID The identifier of the source layer containing the feature. Pass `nil` if the
- source does not support source layers.
- @param featureID The identifier of the feature.
- @param state A set of key-value pairs. The values should be valid JSON types.
- */
-- (void)setFeatureStateForSource:(NSString *)sourceID
-                     sourceLayer:(nullable NSString *)sourceLayerID
-                       featureID:(NSString *)featureID
-                           state:(NSDictionary<NSString *, id> *)state;
+- (void)setFeatureState:(NSDictionary<NSString *, id> *)state
+              forSource:(NSString *)sourceID
+            sourceLayer:(nullable NSString *)sourceLayerID
+              featureID:(NSString *)featureID
+    NS_SWIFT_NAME(setFeatureState(_:forSource:sourceLayer:featureID:));
 
 /**
  Gets the current state of a feature.
 
- @param feature The feature identifier. Feature objects returned from `visibleFeaturesAtPoint:`,
- `visibleFeaturesInRect:`, or event handlers can be used as feature identifiers.
  @param sourceID The identifier of the source containing the feature.
+ @param sourceLayerID The identifier of the source layer containing the feature. Pass `nil` if the
+ source does not support source layers (e.g. GeoJSON sources).
+ @param featureID The identifier of the feature whose state should be retrieved.
  @return A dictionary containing the current state of the feature, or `nil` if the feature has no
  state.
  */
-- (nullable NSDictionary<NSString *, id> *)getFeatureState:(id<MLNFeature>)feature
-                                                  sourceID:(NSString *)sourceID;
+- (nullable NSDictionary<NSString *, id> *)featureStateForSource:(NSString *)sourceID
+                                                     sourceLayer:(nullable NSString *)sourceLayerID
+                                                       featureID:(NSString *)featureID
+    NS_SWIFT_NAME(featureState(forSource:sourceLayer:featureID:));
 
 /**
- Gets the current state of a feature using explicit source and feature identifiers.
+ Removes the state of a feature, or specific keys from it.
 
  @param sourceID The identifier of the source containing the feature.
  @param sourceLayerID The identifier of the source layer containing the feature. Pass `nil` if the
- source does not support source layers.
- @param featureID The identifier of the feature.
- @return A dictionary containing the current state of the feature, or `nil` if the feature has no
- state.
- */
-- (nullable NSDictionary<NSString *, id> *)getFeatureStateForSource:(NSString *)sourceID
-                                                        sourceLayer:
-                                                            (nullable NSString *)sourceLayerID
-                                                          featureID:(NSString *)featureID;
-
-/**
- Removes the state of a feature.
-
- @param feature The feature identifier. Feature objects returned from `visibleFeaturesAtPoint:`,
- `visibleFeaturesInRect:`, or event handlers can be used as feature identifiers.
- @param sourceID The identifier of the source containing the feature.
- @param stateKey The key of the state to remove. Pass `nil` to remove all state for the feature.
- */
-- (void)removeFeatureState:(id<MLNFeature>)feature
-                  sourceID:(NSString *)sourceID
-                  stateKey:(nullable NSString *)stateKey;
-
-/**
- Removes the state of a feature using explicit source and feature identifiers.
-
- @param sourceID The identifier of the source containing the feature.
- @param sourceLayerID The identifier of the source layer containing the feature. Pass `nil` if the
- source does not support source layers.
+ source does not support source layers (e.g. GeoJSON sources).
  @param featureID The identifier of the feature. Pass `nil` to remove state for all features in the
- source layer.
+ source or source layer.
  @param stateKey The key of the state to remove. Pass `nil` to remove all state for the feature.
  */
 - (void)removeFeatureStateForSource:(NSString *)sourceID
                         sourceLayer:(nullable NSString *)sourceLayerID
                           featureID:(nullable NSString *)featureID
-                           stateKey:(nullable NSString *)stateKey;
+                           stateKey:(nullable NSString *)stateKey
+    NS_SWIFT_NAME(removeFeatureState(forSource:sourceLayer:featureID:stateKey:));
 
 // MARK: Debugging the Map
 

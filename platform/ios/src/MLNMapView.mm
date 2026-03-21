@@ -6690,21 +6690,10 @@ static void *windowScreenContext = &windowScreenContext;
 
 // MARK: Managing Feature State
 
-- (void)setFeatureState:(id<MLNFeature>)feature sourceID:(NSString *)sourceID state:(NSDictionary<NSString *, id> *)state {
-    MLNAssertIsMainThread();
-
-    if (!feature || !sourceID || !state) {
-        return;
-    }
-
-    NSString *featureID = [NSString stringWithFormat:@"%@", feature.identifier];
-    [self setFeatureStateForSource:sourceID sourceLayer:nil featureID:featureID state:state];
-}
-
-- (void)setFeatureStateForSource:(NSString *)sourceID
-                    sourceLayer:(nullable NSString *)sourceLayerID
-                      featureID:(NSString *)featureID
-                           state:(NSDictionary<NSString *, id> *)state {
+- (void)setFeatureState:(NSDictionary<NSString *, id> *)state
+              forSource:(NSString *)sourceID
+            sourceLayer:(nullable NSString *)sourceLayerID
+              featureID:(NSString *)featureID {
     MLNAssertIsMainThread();
 
     if (!sourceID || !featureID || !state) {
@@ -6728,20 +6717,9 @@ static void *windowScreenContext = &windowScreenContext;
     [self setNeedsRerender];
 }
 
-- (nullable NSDictionary<NSString *, id> *)getFeatureState:(id<MLNFeature>)feature sourceID:(NSString *)sourceID {
-    MLNAssertIsMainThread();
-
-    if (!feature || !sourceID) {
-        return nil;
-    }
-
-    NSString *featureID = [NSString stringWithFormat:@"%@", feature.identifier];
-    return [self getFeatureStateForSource:sourceID sourceLayer:nil featureID:featureID];
-}
-
-- (nullable NSDictionary<NSString *, id> *)getFeatureStateForSource:(NSString *)sourceID
-                                                       sourceLayer:(nullable NSString *)sourceLayerID
-                                                         featureID:(NSString *)featureID {
+- (nullable NSDictionary<NSString *, id> *)featureStateForSource:(NSString *)sourceID
+                                                     sourceLayer:(nullable NSString *)sourceLayerID
+                                                       featureID:(NSString *)featureID {
     MLNAssertIsMainThread();
 
     if (!sourceID || !featureID) {
@@ -6768,17 +6746,6 @@ static void *windowScreenContext = &windowScreenContext;
     }
 
     return [state copy];
-}
-
-- (void)removeFeatureState:(id<MLNFeature>)feature sourceID:(NSString *)sourceID stateKey:(nullable NSString *)stateKey {
-    MLNAssertIsMainThread();
-
-    if (!feature || !sourceID) {
-        return;
-    }
-
-    NSString *featureID = [NSString stringWithFormat:@"%@", feature.identifier];
-    [self removeFeatureStateForSource:sourceID sourceLayer:nil featureID:featureID stateKey:stateKey];
 }
 
 - (void)removeFeatureStateForSource:(NSString *)sourceID

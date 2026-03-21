@@ -120,12 +120,13 @@ func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         let location = gesture.location(in: mapView)
         let features = mapView.visibleFeatures(at: location, styleLayerIdentifiers: ["state-fills"])
 
-        if let feature = features.first {
+        if let feature = features.first,
+           let featureID = feature.identifier as? String ?? (feature.identifier as? NSNumber)?.stringValue {
             // Toggle selection state
-            let currentState = mapView.getFeatureState(feature, sourceID: "states")
+            let currentState = mapView.featureState(forSource: "states", sourceLayer: nil, featureID: featureID)
             let isSelected = currentState?["selected"] as? Bool ?? false
 
-            mapView.setFeatureState(feature, sourceID: "states", state: ["selected": !isSelected])
+            mapView.setFeatureState(["selected": !isSelected], forSource: "states", sourceLayer: nil, featureID: featureID)
 
             // Show alert with feature information
             let stateName = feature.attributes["STATE_NAME"] as? String ?? "Unknown State"
@@ -171,30 +172,24 @@ struct FeatureStateExample: View {
 
 ### 1. Setting Feature State
 ```swift
-// Set feature state for a specific feature
-mapView.setFeatureState(feature, sourceID: "states", state: ["selected": true])
-
-// Set feature state using explicit identifiers
-mapView.setFeatureState("states", sourceLayer: nil, featureID: "54", state: ["selected": true])
+// Set feature state by source and feature ID
+mapView.setFeatureState(["selected": true], forSource: "states", sourceLayer: nil, featureID: "54")
 ```
 
 ### 2. Getting Feature State
 ```swift
 // Get current state of a feature
-let currentState = mapView.getFeatureState(feature, sourceID: "states")
+let currentState = mapView.featureState(forSource: "states", sourceLayer: nil, featureID: "54")
 let isSelected = currentState?["selected"] as? Bool ?? false
-
-// Get state using explicit identifiers
-let state = mapView.getFeatureState("states", sourceLayer: nil, featureID: "54")
 ```
 
 ### 3. Removing Feature State
 ```swift
 // Remove specific state key
-mapView.removeFeatureState(feature, sourceID: "states", stateKey: "selected")
+mapView.removeFeatureState(forSource: "states", sourceLayer: nil, featureID: "54", stateKey: "selected")
 
 // Remove all state for a feature
-mapView.removeFeatureState(feature, sourceID: "states", stateKey: nil)
+mapView.removeFeatureState(forSource: "states", sourceLayer: nil, featureID: "54", stateKey: nil)
 ```
 
 ### 4. Feature-State Expressions
@@ -212,12 +207,9 @@ let colorExpression = NSExpression(mglJSONObject: [
 
 ### MLNMapView Feature State Methods
 
-- ``MLNMapView/setFeatureState:sourceID:state:`` - Set state for a feature
-- ``MLNMapView/setFeatureState:sourceLayer:featureID:state:`` - Set state with explicit identifiers
-- ``MLNMapView/getFeatureState:sourceID:`` - Get current state of a feature
-- ``MLNMapView/getFeatureState:sourceLayer:featureID:`` - Get state with explicit identifiers
-- ``MLNMapView/removeFeatureState:sourceID:stateKey:`` - Remove state from a feature
-- ``MLNMapView/removeFeatureState:sourceLayer:featureID:stateKey:`` - Remove state with explicit identifiers
+- ``MLNMapView/setFeatureState:forSource:sourceLayer:featureID:`` - Set state for a feature
+- ``MLNMapView/featureStateForSource:sourceLayer:featureID:`` - Get current state of a feature
+- ``MLNMapView/removeFeatureStateForSource:sourceLayer:featureID:stateKey:`` - Remove state from a feature
 
 ## Best Practices
 

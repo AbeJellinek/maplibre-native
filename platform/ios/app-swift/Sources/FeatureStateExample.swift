@@ -90,12 +90,13 @@ class FeatureStateExampleUIKit: UIViewController, MLNMapViewDelegate {
         let location = gesture.location(in: mapView)
         let features = mapView.visibleFeatures(at: location, styleLayerIdentifiers: ["state-fills"])
 
-        if let feature = features.first {
+        if let feature = features.first,
+           let featureID = feature.identifier as? String ?? (feature.identifier as? NSNumber)?.stringValue {
             // Toggle selection state
-            let currentState = mapView.getFeatureState(feature, sourceID: "states")
+            let currentState = mapView.featureState(forSource: "states", sourceLayer: nil, featureID: featureID)
             let isSelected = currentState?["selected"] as? Bool ?? false
 
-            mapView.setFeatureState(feature, sourceID: "states", state: ["selected": !isSelected])
+            mapView.setFeatureState(["selected": !isSelected], forSource: "states", sourceLayer: nil, featureID: featureID)
 
             // Show alert with feature information
             let stateName = feature.attributes["STATE_NAME"] as? String ?? "Unknown State"
