@@ -472,9 +472,13 @@ const MLNExceptionName MLNUnsupportedRegionTypeException = @"MLNUnsupportedRegio
   [self _addPackForRegion:region
               withContext:context
         completionHandler:^(MLNOfflinePack *_Nullable pack, NSError *_Nullable error) {
-          pack.state = MLNOfflinePackStateInactive;
-          MLNOfflineStorage *strongSelf = weakSelf;
-          [[strongSelf mutableArrayValueForKey:@"packs"] addObject:pack];
+          // When the region can't be created there is no pack, and adding nil
+          // to the array would throw.
+          if (pack) {
+            pack.state = MLNOfflinePackStateInactive;
+            MLNOfflineStorage *strongSelf = weakSelf;
+            [[strongSelf mutableArrayValueForKey:@"packs"] addObject:pack];
+          }
           if (completion) {
             completion(pack, error);
           }
