@@ -139,6 +139,12 @@ public:
         }
     }
 
+    void refreshRegion(int64_t regionID) {
+        if (auto download = getDownload(regionID)) {
+            download.value()->refresh();
+        }
+    }
+
     void setOfflineMapboxTileCountLimit(uint64_t limit) { db->setOfflineMapboxTileCountLimit(limit); }
 
     void reopenDatabaseReadOnly(bool readOnly) { db->reopenDatabaseReadOnly(readOnly); }
@@ -323,6 +329,10 @@ void DatabaseFileSource::setOfflineRegionObserver(const OfflineRegion& region,
 
 void DatabaseFileSource::setOfflineRegionDownloadState(const OfflineRegion& region, OfflineRegionDownloadState state) {
     impl->actor().invoke(&DatabaseFileSourceThread::setRegionDownloadState, region.getID(), state);
+}
+
+void DatabaseFileSource::refreshOfflineRegion(const OfflineRegion& region) {
+    impl->actor().invoke(&DatabaseFileSourceThread::refreshRegion, region.getID());
 }
 
 void DatabaseFileSource::getOfflineRegionStatus(

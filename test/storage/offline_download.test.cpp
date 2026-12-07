@@ -674,6 +674,93 @@ TEST(OfflineDownload, WithPreviouslyExistingTile) {
     test.loop.run();
 }
 
+TEST(OfflineDownload, RefreshReplacesStoredResources) {
+    OfflineTest test;
+    auto region = test.createRegion();
+    ASSERT_TRUE(region);
+    OfflineDownload download(region->getID(),
+                             OfflineTilePyramidRegionDefinition(
+                                 "http://127.0.0.1:3000/style.json", LatLngBounds::world(), 0.0, 0.0, 1.0, false),
+                             test.db,
+                             test.fileSource);
+
+    const auto tile = Resource::tile("http://127.0.0.1:3000/{z}-{x}-{y}.vector.pbf", 1, 0, 0, 0, Tileset::Scheme::XYZ);
+    Response stored;
+    stored.data = std::make_shared<std::string>("stored tile");
+    test.db.put(tile, stored);
+
+    int styleRequests = 0;
+    int tileRequests = 0;
+    test.fileSource.styleResponse = [&](const Resource&) {
+        styleRequests++;
+        return test.response("inline_source.style.json");
+    };
+    test.fileSource.tileResponse = [&](const Resource&) {
+        tileRequests++;
+        return test.response("0-0-0.vector.pbf");
+    };
+
+    auto observer = std::make_unique<MockObserver>();
+    observer->statusChangedFn = [&](OfflineRegionStatus status) {
+        if (status.complete() && status.downloadState == OfflineRegionDownloadState::Inactive) {
+            EXPECT_EQ(2u, status.completedResourceCount);
+            test.loop.stop();
+        }
+    };
+
+    download.setObserver(std::move(observer));
+    download.refresh();
+
+    test.loop.run();
+
+    EXPECT_EQ(1, styleRequests);
+    EXPECT_EQ(1, tileRequests);
+    auto refreshed = test.db.get(tile);
+    ASSERT_TRUE(refreshed && refreshed->data);
+    EXPECT_EQ(util::read_file("test/fixtures/offline_download/0-0-0.vector.pbf"), *refreshed->data);
+}
+
+TEST(OfflineDownload, RefreshKeepsStoredResourceWhenRequestFails) {
+    OfflineTest test;
+    auto region = test.createRegion();
+    ASSERT_TRUE(region);
+    OfflineDownload download(region->getID(),
+                             OfflineTilePyramidRegionDefinition(
+                                 "http://127.0.0.1:3000/style.json", LatLngBounds::world(), 0.0, 0.0, 1.0, false),
+                             test.db,
+                             test.fileSource);
+
+    const auto tile = Resource::tile("http://127.0.0.1:3000/{z}-{x}-{y}.vector.pbf", 1, 0, 0, 0, Tileset::Scheme::XYZ);
+    Response stored;
+    stored.data = std::make_shared<std::string>("stored tile");
+    test.db.put(tile, stored);
+
+    test.fileSource.styleResponse = [&](const Resource&) {
+        return test.response("inline_source.style.json");
+    };
+    test.fileSource.tileResponse = [&](const Resource&) {
+        Response response;
+        response.error = std::make_unique<Response::Error>(Response::Error::Reason::Connection, "connection error");
+        return response;
+    };
+
+    auto observer = std::make_unique<MockObserver>();
+    observer->responseErrorFn = [&](Response::Error) {
+        test.loop.stop();
+    };
+
+    download.setObserver(std::move(observer));
+    download.refresh();
+
+    test.loop.run();
+    download.setState(OfflineRegionDownloadState::Inactive);
+
+    auto kept = test.db.get(tile);
+    ASSERT_TRUE(kept && kept->data);
+    EXPECT_EQ("stored tile", *kept->data);
+    EXPECT_TRUE(kept->isUsable());
+}
+
 TEST(OfflineDownload, ReactivatePreviouslyCompletedDownload) {
     OfflineTest test;
     auto region = test.createRegion();

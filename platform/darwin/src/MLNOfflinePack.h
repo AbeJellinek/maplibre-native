@@ -220,6 +220,19 @@ MLN_EXPORT
 - (void)suspend;
 
 /**
+ Downloads every resource in the pack again, including resources that are
+ already stored, and replaces each stored resource as its new copy arrives.
+
+ Use this to update a pack whose data has changed on the server. Stored
+ resources stay usable while the pack refreshes, and a resource whose request
+ fails keeps its stored copy, so a refresh that is suspended or fails leaves
+ the pack usable. The pack's state and progress report the refresh as they do
+ a download; a refresh that is suspended resumes as an ordinary download, so
+ call this method again to refresh the remaining resources.
+ */
+- (void)refresh;
+
+/**
  Request an asynchronous update to the pack’s `state` and `progress` properties.
 
  The state and progress of an inactive or completed pack are computed lazily. If

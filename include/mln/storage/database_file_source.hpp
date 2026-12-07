@@ -180,6 +180,13 @@ public:
     virtual void setOfflineRegionDownloadState(const OfflineRegion&, OfflineRegionDownloadState);
 
     /**
+     * Download every resource of the region again, replacing each stored
+     * resource as its new copy arrives. Stored resources stay usable until
+     * replaced, and a resource whose request fails keeps its stored copy.
+     */
+    virtual void refreshOfflineRegion(const OfflineRegion&);
+
+    /**
      * Retrieve the current status of the region. The query will be executed
      * asynchronously and the results passed to the given callback, which will
      * be executed on the database thread; it is the responsibility of the SDK

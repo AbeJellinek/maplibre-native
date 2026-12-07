@@ -130,6 +130,14 @@ void OfflineDownload::setState(OfflineRegionDownloadState state) {
     observer->statusChanged(status);
 }
 
+void OfflineDownload::refresh() {
+    if (status.downloadState == OfflineRegionDownloadState::Active) {
+        setState(OfflineRegionDownloadState::Inactive);
+    }
+    refreshing = true;
+    setState(OfflineRegionDownloadState::Active);
+}
+
 OfflineRegionStatus OfflineDownload::getStatus() const {
     if (status.downloadState == OfflineRegionDownloadState::Active) {
         return status;
@@ -421,6 +429,7 @@ void OfflineDownload::continueDownload() {
 }
 
 void OfflineDownload::deactivateDownload() {
+    refreshing = false;
     requiredSourceURLs.clear();
     resourcesRemaining.clear();
     requests.clear();
@@ -498,7 +507,9 @@ void OfflineDownload::ensureResource(Resource&& resource, std::function<void(Res
             return result;
         };
 
-        std::optional<int64_t> offlineResponse = getResourceSizeInDatabase();
+        // A refresh requests even what is stored. The stored copy is only
+        // replaced when a response arrives, so it stays usable meanwhile.
+        std::optional<int64_t> offlineResponse = refreshing ? std::nullopt : getResourceSizeInDatabase();
         if (offlineResponse) {
             assert(!resourcesToBeMarkedAsUsed.empty());
             status.completedResourceCount++;

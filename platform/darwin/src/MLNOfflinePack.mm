@@ -191,6 +191,15 @@ private:
                                                          mln::OfflineRegionDownloadState::Active);
 }
 
+- (void)refresh {
+  MLNLogInfo(@"Refreshing pack.");
+  MLNAssertOfflinePackIsValid();
+
+  self.state = MLNOfflinePackStateActive;
+
+  _mbglDatabaseFileSource->refreshOfflineRegion(*_mbglOfflineRegion);
+}
+
 - (void)suspend {
   MLNLogInfo(@"Suspending pack download.");
   MLNAssertOfflinePackIsValid();

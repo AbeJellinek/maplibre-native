@@ -34,6 +34,13 @@ public:
     void setObserver(std::unique_ptr<OfflineRegionObserver>);
     void setState(OfflineRegionDownloadState);
 
+    /*
+     * Download every resource of the region again, including those already
+     * stored, and replace each stored copy as its new copy arrives. Stored
+     * copies stay usable until then, and one whose request fails is kept.
+     */
+    void refresh();
+
     OfflineRegionStatus getStatus() const;
 
 private:
@@ -57,6 +64,7 @@ private:
     FileSource& onlineFileSource;
     OfflineRegionStatus status;
     std::unique_ptr<OfflineRegionObserver> observer;
+    bool refreshing = false;
 
     std::list<std::unique_ptr<AsyncRequest>> requests;
     std::set<std::string> requiredSourceURLs;
