@@ -448,6 +448,12 @@ public:
 @property (nonatomic, weak) UIScreen *displayLinkScreen;
 @property (nonatomic) CADisplayLink *displayLink;
 @property (nonatomic, assign) BOOL needsDisplayRefresh;
+/// True while the display link is paused only because nothing needed
+/// rendering. A render request resumes it; lifecycle pauses clear it so a
+/// request can't resume a link paused for the background or a hidden view.
+@property (nonatomic, assign) BOOL displayLinkPausedWhileIdle;
+/// Consecutive display link ticks that found nothing to render.
+@property (nonatomic, assign) NSUInteger idleDisplayLinkTicks;
 
 // Plugin Layers
 @property NSMutableArray *pluginLayers;
@@ -1548,6 +1554,8 @@ public:
     [self willChangeValueForKey:@"pendingCompletionBlocks"];
     [self.pendingCompletionBlocks addObject:block];
     [self didChangeValueForKey:@"pendingCompletionBlocks"];
+    // Pending blocks run from the display link.
+    [self resumeIdleDisplayLink];
     return YES;
   }
 
@@ -1612,6 +1620,9 @@ public:
     // triggered by a call to setNeedsDisplay.
     // See MLNMapViewOpenGLImpl::display() for more details
     _mbglView->display();
+    self.idleDisplayLinkTicks = 0;
+  } else if (!self.experimental_enableFrameRateMeasurement) {
+    [self pauseDisplayLinkIfIdle];
   }
 
   // TODO: Fix
@@ -1640,6 +1651,44 @@ public:
   MLNAssertIsMainThread();
 
   self.needsDisplayRefresh = YES;
+  [self resumeIdleDisplayLink];
+}
+
+/// Ticks with nothing to render before the display link pauses. A few frames
+/// of slack keep an animation whose next render request arrives
+/// asynchronously from pausing and resuming between its frames.
+static const NSUInteger MLNIdleDisplayLinkTicksBeforePause = 4;
+
+/// An unpaused display link keeps firing at the preferred frame rate (up to
+/// 120 Hz) whether or not anything changed, waking the main thread and
+/// holding the display at that refresh rate. Every render request goes
+/// through `-setNeedsRerender`, which resumes it.
+- (void)pauseDisplayLinkIfIdle {
+  if (!_displayLink || _displayLink.paused) {
+    return;
+  }
+  self.idleDisplayLinkTicks += 1;
+  if (self.idleDisplayLinkTicks < MLNIdleDisplayLinkTicksBeforePause) {
+    return;
+  }
+  self.idleDisplayLinkTicks = 0;
+  self.displayLinkPausedWhileIdle = YES;
+  _displayLink.paused = YES;
+}
+
+- (void)resumeIdleDisplayLink {
+  if (!self.displayLinkPausedWhileIdle) {
+    return;
+  }
+  self.displayLinkPausedWhileIdle = NO;
+  _displayLink.paused = NO;
+}
+
+/// Forgets an idle pause when the display link is created, destroyed, or
+/// paused or resumed for the view's lifecycle.
+- (void)resetIdleDisplayLinkState {
+  self.displayLinkPausedWhileIdle = NO;
+  self.idleDisplayLinkTicks = 0;
 }
 
 - (void)willTerminate {
@@ -1696,6 +1745,7 @@ public:
 
     _displayLink = [self.window.screen displayLinkWithTarget:self
                                                     selector:@selector(updateFromDisplayLink:)];
+    [self resetIdleDisplayLinkState];
     [self updateDisplayLinkPreferredFramesPerSecond];
     [_displayLink addToRunLoop:[NSRunLoop currentRunLoop] forMode:NSRunLoopCommonModes];
     self.needsDisplayRefresh = YES;
@@ -1703,6 +1753,7 @@ public:
   } else if (!isVisible && _displayLink) {
     [_displayLink invalidate];
     _displayLink = nil;
+    [self resetIdleDisplayLinkState];
     [self processPendingBlocks];
   }
 }
@@ -1906,6 +1957,7 @@ public:
 
 - (void)stopDisplayLink {
   MLNLogDebug(@"[%p]", self);
+  [self resetIdleDisplayLinkState];
   self.displayLink.paused = YES;
   self.needsDisplayRefresh = NO;
   [self processPendingBlocks];
@@ -1923,6 +1975,7 @@ public:
   self.displayLinkScreen = self.window.screen;
   self.displayLink = [self.window.screen displayLinkWithTarget:self
                                                       selector:@selector(updateFromDisplayLink:)];
+  [self resetIdleDisplayLinkState];
   self.displayLink.paused = YES;
 
   [self updateDisplayLinkPreferredFramesPerSecond];
@@ -1936,6 +1989,7 @@ public:
 
 - (void)destroyDisplayLink {
   MLNLogDebug(@"[%p]", self);
+  [self resetIdleDisplayLinkState];
   [self.displayLink invalidate];
   self.displayLink = nil;
   self.displayLinkScreen = nil;
@@ -1948,6 +2002,7 @@ public:
   MLNAssert(self.displayLink, @"");
   MLNAssert([self isVisible], @"Display link should only be started when allowed");
 
+  [self resetIdleDisplayLinkState];
   self.displayLink.paused = NO;
   [self setNeedsRerender];
   [self updateFromDisplayLink:self.displayLink];
@@ -2108,11 +2163,14 @@ public:
 
 - (BOOL)isDisplayLinkActive {
   MLNLogDebug(@"[%p]", self);
-  return (self.displayLink && !self.displayLink.isPaused);
+  // An idle pause ends with the next render request, so the link still
+  // counts as running.
+  return (self.displayLink && (!self.displayLink.isPaused || self.displayLinkPausedWhileIdle));
 }
 
 - (void)setHidden:(BOOL)hidden {
   super.hidden = hidden;
+  [self resetIdleDisplayLinkState];
   _displayLink.paused = ![self isVisible];
 
   if (hidden) {
