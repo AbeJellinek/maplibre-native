@@ -55,6 +55,7 @@ const MLNExceptionName MLNUnsupportedRegionTypeException = @"MLNUnsupportedRegio
 @implementation MLNOfflineStorage {
   NSURL *_databaseURL;
   std::unique_ptr<mln::Actor<mln::ResourceTransform::TransformCallback>> _mbglResourceTransform;
+  BOOL _inBackground;
 }
 
 + (instancetype)sharedOfflineStorage {
@@ -85,27 +86,58 @@ const MLNExceptionName MLNUnsupportedRegionTypeException = @"MLNUnsupportedRegio
   return sharedOfflineStorage;
 }
 
+// In the background the file sources are paused, except while a pack is
+// downloading: an app that keeps running in the background (with a
+// BGContinuedProcessingTask, say) can then finish its downloads, and the file
+// sources pause once the last pack stops.
 #if TARGET_OS_IPHONE || TARGET_OS_SIMULATOR
 - (void)pauseFileSource:(__unused NSNotification *)notification {
-  if (self.isPaused) {
-    return;
-  }
-
-  _mbglOnlineFileSource->pause();
-  _mbglDatabaseFileSource->pause();
-  self.paused = YES;
+  _inBackground = YES;
+  [self updatePausedForBackground];
 }
 
 - (void)unpauseFileSource:(__unused NSNotification *)notification {
-  if (!self.isPaused) {
+  _inBackground = NO;
+  [self setFileSourcesPaused:NO];
+}
+
+- (BOOL)hasActivePack {
+  for (MLNOfflinePack *pack in self.packs) {
+    if (pack.state == MLNOfflinePackStateActive) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)updatePausedForBackground {
+  if (!_inBackground) {
+    return;
+  }
+  [self setFileSourcesPaused:![self hasActivePack]];
+}
+
+- (void)setFileSourcesPaused:(BOOL)paused {
+  if (self.isPaused == paused) {
     return;
   }
 
-  _mbglOnlineFileSource->resume();
-  _mbglDatabaseFileSource->resume();
-  self.paused = NO;
+  if (paused) {
+    _mbglOnlineFileSource->pause();
+    _mbglDatabaseFileSource->pause();
+  } else {
+    _mbglOnlineFileSource->resume();
+    _mbglDatabaseFileSource->resume();
+  }
+  self.paused = paused;
 }
 #endif
+
+- (void)packDownloadActivityDidChange {
+#if TARGET_OS_IPHONE || TARGET_OS_SIMULATOR
+  [self updatePausedForBackground];
+#endif
+}
 
 - (void)setDelegate:(id<MLNOfflineStorageDelegate>)newValue {
   MLNLogDebug(@"Setting delegate: %@", newValue);
@@ -469,19 +501,27 @@ const MLNExceptionName MLNUnsupportedRegionTypeException = @"MLNUnsupportedRegio
   MLNLogDebug(@"Adding packForRegion: %@ contextLength: %lu completionHandler: %@", region,
               (unsigned long)context.length, completion);
   __weak MLNOfflineStorage *weakSelf = self;
+#if TARGET_OS_IPHONE || TARGET_OS_SIMULATOR
+  // Creating the region needs the database, so a pack added in the background
+  // wakes the file sources until it is known whether the pack downloads.
+  [self setFileSourcesPaused:NO];
+#endif
   [self _addPackForRegion:region
               withContext:context
         completionHandler:^(MLNOfflinePack *_Nullable pack, NSError *_Nullable error) {
           // When the region can't be created there is no pack, and adding nil
           // to the array would throw.
+          MLNOfflineStorage *strongSelf = weakSelf;
           if (pack) {
             pack.state = MLNOfflinePackStateInactive;
-            MLNOfflineStorage *strongSelf = weakSelf;
             [[strongSelf mutableArrayValueForKey:@"packs"] addObject:pack];
           }
           if (completion) {
             completion(pack, error);
           }
+          // Pause again unless a pack is downloading; resuming this pack
+          // later wakes the file sources.
+          [strongSelf packDownloadActivityDidChange];
         }];
 }
 

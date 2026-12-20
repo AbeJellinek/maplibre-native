@@ -28,6 +28,12 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @property (nonatomic) std::shared_ptr<mln::FileSource> mbglFileSource;
 
+/**
+ Called on the main thread when a pack starts or stops downloading, so that the
+ file sources run in the background only while a pack needs them.
+ */
+- (void)packDownloadActivityDidChange;
+
 - (void)getPacksWithCompletionHandler:(void (^)(NSArray<MLNOfflinePack *> *packs,
                                                 NSError *_Nullable error))completion;
 

@@ -244,7 +244,11 @@ private:
 
   if (!_isSuspending || state != MLNOfflinePackStateActive) {
     _isSuspending = NO;
+    BOOL wasActive = _state == MLNOfflinePackStateActive;
     _state = state;
+    if (wasActive != (state == MLNOfflinePackStateActive)) {
+      [[MLNOfflineStorage sharedOfflineStorage] packDownloadActivityDidChange];
+    }
   }
 }
 
